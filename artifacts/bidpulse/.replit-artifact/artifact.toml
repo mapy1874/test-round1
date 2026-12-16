@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "BidPulse"
+description = "BidPulse is a live auction marketplace for collectibles featuring real-time WebSocket bidding, anti-sniping timers, hidden reserve prices, a double-entry prepaid credit wallet, automatic escrow settlement, seller verification, and admin dispute resolution."
+version = "1.0.0"
+id = "artifacts/bidpulse"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24793
+
+[services.development]
+run = "pnpm --filter @workspace/bidpulse run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/bidpulse", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/bidpulse/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24793"
+BASE_PATH = "/"

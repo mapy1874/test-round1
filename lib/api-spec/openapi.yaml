@@ -1,0 +1,1784 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: BidPulse Live Collectibles Auction Marketplace API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health and server time operations
+  - name: auth
+    description: Accounts, verification, 2FA, seller onboarding, and privacy
+  - name: auctions
+    description: Live collectible auctions and real-time bidding
+  - name: wallet
+    description: Prepaid credits and append-only double-entry ledger
+  - name: orders
+    description: Escrow settlement, shipping, buyer confirmation, and disputes
+  - name: notifications
+    description: In-app and email alert feed
+  - name: admin
+    description: Admin moderation, dispute resolution, shill flags, and audit logs
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /time:
+    get:
+      operationId: getServerTime
+      tags: [health]
+      summary: Server time sync
+      description: Authoritative server timestamp for auction countdown sync
+      responses:
+        "200":
+          description: Current server time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerTime"
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user profile or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+
+  /auth/signup:
+    post:
+      operationId: signupUser
+      tags: [auth]
+      summary: Register a new 18+ account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupInput"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: loginUser
+      tags: [auth]
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials or 2FA required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logoutUser
+      tags: [auth]
+      summary: Sign out
+      responses:
+        "200":
+          description: Signed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusMessage"
+
+  /auth/verify-email:
+    post:
+      operationId: verifyUserEmail
+      tags: [auth]
+      summary: Verify account email address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailVerificationInput"
+      responses:
+        "200":
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "400":
+          description: Invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/request-password-reset:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      summary: Request password reset token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequestInput"
+      responses:
+        "200":
+          description: Reset token generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetTokenResponse"
+
+  /auth/reset-password:
+    post:
+      operationId: resetUserPassword
+      tags: [auth]
+      summary: Reset password with token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetConfirmInput"
+      responses:
+        "200":
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusMessage"
+        "400":
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/2fa/toggle:
+    post:
+      operationId: toggleTwoFactor
+      tags: [auth]
+      summary: Enable or disable optional 2FA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorInput"
+      responses:
+        "200":
+          description: Updated 2FA state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorStatusResponse"
+
+  /auth/seller-verify:
+    post:
+      operationId: verifySellerIdentity
+      tags: [auth]
+      summary: Complete Stripe Connect seller identity verification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SellerVerificationInput"
+      responses:
+        "200":
+          description: Seller verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /auth/export-data:
+    get:
+      operationId: exportUserData
+      tags: [auth]
+      summary: Export user personal data (privacy compliance)
+      responses:
+        "200":
+          description: Exported personal records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDataExport"
+
+  /auth/account:
+    delete:
+      operationId: deleteUserAccount
+      tags: [auth]
+      summary: Request account deletion (retains statutory financial ledger)
+      responses:
+        "200":
+          description: Account deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusMessage"
+
+  /marketplace/summary:
+    get:
+      operationId: getMarketplaceSummary
+      tags: [auctions]
+      summary: Live marketplace statistics and category counts
+      responses:
+        "200":
+          description: Marketplace summary metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceSummary"
+
+  /auctions:
+    get:
+      operationId: listAuctions
+      tags: [auctions]
+      summary: List collectible auctions
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+        - name: sellerId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of auctions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuctionSummary"
+    post:
+      operationId: createAuction
+      tags: [auctions]
+      summary: Create a new collectible listing (verified sellers only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuctionInput"
+      responses:
+        "201":
+          description: Auction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuctionDetail"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Seller verification required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auctions/{id}:
+    get:
+      operationId: getAuction
+      tags: [auctions]
+      summary: Get full auction detail, live price, reserve status, and masked bid history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Auction detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuctionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateAuction
+      tags: [auctions]
+      summary: Edit auction listing (only allowed before first bid)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuctionUpdate"
+      responses:
+        "200":
+          description: Updated auction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuctionDetail"
+        "400":
+          description: Cannot edit after first bid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: cancelAuction
+      tags: [auctions]
+      summary: Cancel auction before first bid
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Auction cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusMessage"
+        "400":
+          description: Cannot cancel after first bid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auctions/{id}/bids:
+    post:
+      operationId: placeBid
+      tags: [auctions]
+      summary: Place an atomic real-time bid (enforces 5% increment, credit hold, and 2-min anti-sniping)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BidInput"
+      responses:
+        "201":
+          description: Bid accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BidResult"
+        "400":
+          description: Bid rule or balance violation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Outbid or concurrent conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet:
+    get:
+      operationId: getWallet
+      tags: [wallet]
+      summary: Get available and held credit balances
+      responses:
+        "200":
+          description: Wallet summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletSummary"
+
+  /wallet/ledger:
+    get:
+      operationId: listLedgerEntries
+      tags: [wallet]
+      summary: List append-only double-entry ledger entries for current user
+      responses:
+        "200":
+          description: Ledger entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LedgerEntry"
+
+  /wallet/purchase:
+    post:
+      operationId: purchaseCredits
+      tags: [wallet]
+      summary: Buy prepaid bidding credits via Stripe Checkout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditPurchaseInput"
+      responses:
+        "201":
+          description: Credits purchased
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditPurchaseResult"
+        "400":
+          description: Invalid amount or duplicate key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /wallet/refund:
+    post:
+      operationId: refundCredits
+      tags: [wallet]
+      summary: Refund unused available credits to original payment method
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditRefundInput"
+      responses:
+        "200":
+          description: Refund processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditRefundResult"
+        "400":
+          description: Insufficient available credits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List settled auction orders for buyer or seller
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderDetail"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order details including escrow, shipping, and dispute status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders/{id}/shipping-address:
+    post:
+      operationId: submitShippingAddress
+      tags: [orders]
+      summary: Buyer submits shipping address after winning (shared with seller only post-sale)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShippingAddressInput"
+      responses:
+        "200":
+          description: Shipping address saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /orders/{id}/ship:
+    post:
+      operationId: shipOrder
+      tags: [orders]
+      summary: Seller marks order shipped with carrier and tracking number
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShipmentInput"
+      responses:
+        "200":
+          description: Order marked shipped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /orders/{id}/confirm-receipt:
+    post:
+      operationId: confirmOrderReceipt
+      tags: [orders]
+      summary: Buyer confirms delivery and releases seller payout minus platform fee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Payout released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /orders/{id}/dispute:
+    post:
+      operationId: openOrderDispute
+      tags: [orders]
+      summary: Open a dispute on an order and freeze escrow payout
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisputeInput"
+      responses:
+        "200":
+          description: Dispute opened and payout frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List user in-app notifications
+      responses:
+        "200":
+          description: Notification list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NotificationItem"
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationItem"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: All marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusMessage"
+
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Admin operations summary
+      responses:
+        "200":
+          description: Admin metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+
+  /admin/disputes:
+    get:
+      operationId: listAdminDisputes
+      tags: [admin]
+      summary: List disputed orders for admin resolution
+      responses:
+        "200":
+          description: Disputed orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderDetail"
+
+  /admin/disputes/{orderId}/resolve:
+    post:
+      operationId: resolveOrderDispute
+      tags: [admin]
+      summary: Resolve a frozen dispute (release to seller or refund buyer)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisputeResolutionInput"
+      responses:
+        "200":
+          description: Dispute resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /admin/shill-flags:
+    get:
+      operationId: listShillFlags
+      tags: [admin]
+      summary: List automated shill bidding flags for admin review
+      responses:
+        "200":
+          description: Shill bidding flags
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShillFlag"
+
+  /admin/shill-flags/{id}/review:
+    post:
+      operationId: reviewShillFlag
+      tags: [admin]
+      summary: Review and close a shill bidding flag
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShillFlagReviewInput"
+      responses:
+        "200":
+          description: Updated shill flag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShillFlag"
+
+  /admin/audit-logs:
+    get:
+      operationId: listAdminAuditLogs
+      tags: [admin]
+      summary: List immutable admin action audit log
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAuditLog"
+
+  /admin/settle-now:
+    post:
+      operationId: triggerSettlementSweep
+      tags: [admin]
+      summary: Trigger idempotent auction settlement and auto-payout sweep
+      responses:
+        "200":
+          description: Sweep summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettlementSweepResult"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    ServerTime:
+      type: object
+      required: [serverTime, status]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+        status:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: ["string", "null"]
+
+    StatusMessage:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    UserProfile:
+      type: object
+      required:
+        - id
+        - email
+        - username
+        - fullName
+        - role
+        - emailVerified
+        - twoFactorEnabled
+        - sellerVerified
+        - createdAt
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        username:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [buyer, seller, admin]
+        emailVerified:
+          type: boolean
+        twoFactorEnabled:
+          type: boolean
+        sellerVerified:
+          type: boolean
+        sellerConnectId:
+          type: ["string", "null"]
+        verificationTokenHint:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    CurrentUserResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/UserProfile"
+            - type: "null"
+
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        requiresTwoFactor:
+          type: boolean
+        verificationTokenHint:
+          type: ["string", "null"]
+
+    SignupInput:
+      type: object
+      required: [email, password, username, fullName, dateOfBirth, acceptedTerms]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+        fullName:
+          type: string
+          minLength: 2
+        dateOfBirth:
+          type: string
+        acceptedTerms:
+          type: boolean
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        totpCode:
+          type: ["string", "null"]
+
+    EmailVerificationInput:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    PasswordResetRequestInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    PasswordResetTokenResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        resetTokenHint:
+          type: ["string", "null"]
+
+    PasswordResetConfirmInput:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+
+    TwoFactorInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+        code:
+          type: ["string", "null"]
+
+    TwoFactorStatusResponse:
+      type: object
+      required: [twoFactorEnabled]
+      properties:
+        twoFactorEnabled:
+          type: boolean
+        demoTotpSecret:
+          type: ["string", "null"]
+
+    SellerVerificationInput:
+      type: object
+      required: [legalName, businessType, country, payoutBankLast4]
+      properties:
+        legalName:
+          type: string
+          minLength: 2
+        businessType:
+          type: string
+          enum: [individual, business]
+        country:
+          type: string
+        payoutBankLast4:
+          type: string
+          minLength: 4
+          maxLength: 4
+
+    UserDataExport:
+      type: object
+      required: [exportedAt, user, bidsCount, ordersCount, ledgerEntriesCount]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        bidsCount:
+          type: integer
+        ordersCount:
+          type: integer
+        ledgerEntriesCount:
+          type: integer
+        retentionNotice:
+          type: string
+
+    CategoryCount:
+      type: object
+      required: [category, count]
+      properties:
+        category:
+          type: string
+        count:
+          type: integer
+
+    MarketplaceSummary:
+      type: object
+      required:
+        - activeAuctionsCount
+        - endingSoonCount
+        - totalBidsCount
+        - activeVolumeCents
+        - verifiedSellersCount
+        - serverTime
+        - categoryCounts
+      properties:
+        activeAuctionsCount:
+          type: integer
+        endingSoonCount:
+          type: integer
+        totalBidsCount:
+          type: integer
+        activeVolumeCents:
+          type: integer
+        verifiedSellersCount:
+          type: integer
+        serverTime:
+          type: string
+          format: date-time
+        categoryCounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryCount"
+
+    AuctionSummary:
+      type: object
+      required:
+        - id
+        - sellerId
+        - sellerUsername
+        - sellerVerified
+        - title
+        - category
+        - condition
+        - primaryImageUrl
+        - startingPriceCents
+        - currentPriceCents
+        - bidCount
+        - reserveMet
+        - hasReserve
+        - status
+        - endsAt
+        - extendedCount
+        - createdAt
+      properties:
+        id:
+          type: integer
+        sellerId:
+          type: integer
+        sellerUsername:
+          type: string
+        sellerVerified:
+          type: boolean
+        title:
+          type: string
+        category:
+          type: string
+        condition:
+          type: string
+        primaryImageUrl:
+          type: string
+        startingPriceCents:
+          type: integer
+        currentPriceCents:
+          type: integer
+        bidCount:
+          type: integer
+        reserveMet:
+          type: boolean
+        hasReserve:
+          type: boolean
+        status:
+          type: string
+          enum: [live, settled_sold, settled_unsold, cancelled]
+        endsAt:
+          type: string
+          format: date-time
+        extendedCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    BidHistoryItem:
+      type: object
+      required:
+        - id
+        - maskedUsername
+        - amountCents
+        - isCurrentUser
+        - triggeredAntiSniping
+        - createdAt
+      properties:
+        id:
+          type: integer
+        maskedUsername:
+          type: string
+        amountCents:
+          type: integer
+        isCurrentUser:
+          type: boolean
+        triggeredAntiSniping:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    AuctionDetail:
+      type: object
+      required:
+        - id
+        - sellerId
+        - sellerUsername
+        - sellerVerified
+        - title
+        - description
+        - category
+        - condition
+        - imageUrls
+        - startingPriceCents
+        - currentPriceCents
+        - minNextBidCents
+        - bidCount
+        - reserveMet
+        - hasReserve
+        - status
+        - endsAt
+        - extendedCount
+        - canEdit
+        - isHighestBidder
+        - currentUserHoldCents
+        - serverTime
+        - bids
+        - createdAt
+      properties:
+        id:
+          type: integer
+        sellerId:
+          type: integer
+        sellerUsername:
+          type: string
+        sellerVerified:
+          type: boolean
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        condition:
+          type: string
+        imageUrls:
+          type: array
+          items:
+            type: string
+        startingPriceCents:
+          type: integer
+        currentPriceCents:
+          type: integer
+        minNextBidCents:
+          type: integer
+        bidCount:
+          type: integer
+        reserveMet:
+          type: boolean
+        hasReserve:
+          type: boolean
+        reservePriceCents:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [live, settled_sold, settled_unsold, cancelled]
+        winnerMaskedUsername:
+          type: ["string", "null"]
+        orderId:
+          type: ["integer", "null"]
+        endsAt:
+          type: string
+          format: date-time
+        extendedCount:
+          type: integer
+        canEdit:
+          type: boolean
+        isHighestBidder:
+          type: boolean
+        currentUserHoldCents:
+          type: integer
+        serverTime:
+          type: string
+          format: date-time
+        bids:
+          type: array
+          items:
+            $ref: "#/components/schemas/BidHistoryItem"
+        createdAt:
+          type: string
+          format: date-time
+
+    AuctionInput:
+      type: object
+      required:
+        - title
+        - description
+        - category
+        - condition
+        - imageUrls
+        - startingPriceCents
+        - endsAt
+      properties:
+        title:
+          type: string
+          minLength: 4
+          maxLength: 140
+        description:
+          type: string
+          minLength: 10
+        category:
+          type: string
+        condition:
+          type: string
+        imageUrls:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+        startingPriceCents:
+          type: integer
+          minimum: 100
+        reservePriceCents:
+          type: ["integer", "null"]
+        endsAt:
+          type: string
+          format: date-time
+
+    AuctionUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 4
+          maxLength: 140
+        description:
+          type: string
+          minLength: 10
+        category:
+          type: string
+        condition:
+          type: string
+        imageUrls:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+        startingPriceCents:
+          type: integer
+          minimum: 100
+        reservePriceCents:
+          type: ["integer", "null"]
+        endsAt:
+          type: string
+          format: date-time
+
+    BidInput:
+      type: object
+      required: [amountCents, idempotencyKey]
+      properties:
+        amountCents:
+          type: integer
+          minimum: 100
+        idempotencyKey:
+          type: string
+          minLength: 8
+
+    WalletSummary:
+      type: object
+      required:
+        - availableCents
+        - heldCents
+        - totalCents
+        - escrowCents
+        - sellerPayoutsCents
+      properties:
+        availableCents:
+          type: integer
+        heldCents:
+          type: integer
+        totalCents:
+          type: integer
+        escrowCents:
+          type: integer
+        sellerPayoutsCents:
+          type: integer
+
+    BidResult:
+      type: object
+      required:
+        - bid
+        - currentPriceCents
+        - minNextBidCents
+        - reserveMet
+        - endsAt
+        - extendedByAntiSniping
+        - serverTime
+        - wallet
+      properties:
+        bid:
+          $ref: "#/components/schemas/BidHistoryItem"
+        currentPriceCents:
+          type: integer
+        minNextBidCents:
+          type: integer
+        reserveMet:
+          type: boolean
+        endsAt:
+          type: string
+          format: date-time
+        extendedByAntiSniping:
+          type: boolean
+        serverTime:
+          type: string
+          format: date-time
+        wallet:
+          $ref: "#/components/schemas/WalletSummary"
+
+    LedgerEntry:
+      type: object
+      required:
+        - id
+        - entryType
+        - debitAccount
+        - creditAccount
+        - amountCents
+        - description
+        - createdAt
+      properties:
+        id:
+          type: integer
+        entryType:
+          type: string
+          enum:
+            - credit_purchase
+            - credit_refund
+            - bid_hold
+            - bid_release
+            - escrow_capture
+            - seller_payout
+            - platform_fee
+            - dispute_refund
+        debitAccount:
+          type: string
+        creditAccount:
+          type: string
+        amountCents:
+          type: integer
+        auctionId:
+          type: ["integer", "null"]
+        orderId:
+          type: ["integer", "null"]
+        idempotencyKey:
+          type: ["string", "null"]
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreditPurchaseInput:
+      type: object
+      required: [amountCents, idempotencyKey]
+      properties:
+        amountCents:
+          type: integer
+          minimum: 500
+          maximum: 5000000
+        idempotencyKey:
+          type: string
+          minLength: 8
+
+    CreditPurchaseResult:
+      type: object
+      required: [receiptId, checkoutMode, wallet, ledgerEntry]
+      properties:
+        receiptId:
+          type: string
+        checkoutMode:
+          type: string
+        wallet:
+          $ref: "#/components/schemas/WalletSummary"
+        ledgerEntry:
+          $ref: "#/components/schemas/LedgerEntry"
+
+    CreditRefundInput:
+      type: object
+      required: [amountCents, idempotencyKey]
+      properties:
+        amountCents:
+          type: integer
+          minimum: 100
+        idempotencyKey:
+          type: string
+          minLength: 8
+        reason:
+          type: ["string", "null"]
+
+    CreditRefundResult:
+      type: object
+      required: [refundId, wallet, ledgerEntry]
+      properties:
+        refundId:
+          type: string
+        wallet:
+          $ref: "#/components/schemas/WalletSummary"
+        ledgerEntry:
+          $ref: "#/components/schemas/LedgerEntry"
+
+    ShippingAddress:
+      type: object
+      required: [recipientName, street, city, state, postalCode, country]
+      properties:
+        recipientName:
+          type: string
+        street:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        postalCode:
+          type: string
+        country:
+          type: string
+
+    ShippingAddressInput:
+      type: object
+      required: [recipientName, street, city, state, postalCode, country]
+      properties:
+        recipientName:
+          type: string
+          minLength: 2
+        street:
+          type: string
+          minLength: 3
+        city:
+          type: string
+          minLength: 2
+        state:
+          type: string
+          minLength: 2
+        postalCode:
+          type: string
+          minLength: 3
+        country:
+          type: string
+          minLength: 2
+
+    ShipmentInput:
+      type: object
+      required: [carrier, trackingNumber]
+      properties:
+        carrier:
+          type: string
+          minLength: 2
+        trackingNumber:
+          type: string
+          minLength: 4
+
+    DisputeInput:
+      type: object
+      required: [reason, details]
+      properties:
+        reason:
+          type: string
+          minLength: 4
+        details:
+          type: string
+          minLength: 10
+
+    DisputeResolutionInput:
+      type: object
+      required: [decision, notes]
+      properties:
+        decision:
+          type: string
+          enum: [release_to_seller, refund_buyer]
+        notes:
+          type: string
+          minLength: 4
+
+    OrderDetail:
+      type: object
+      required:
+        - id
+        - auctionId
+        - auctionTitle
+        - auctionImageUrl
+        - buyerId
+        - buyerUsername
+        - sellerId
+        - sellerUsername
+        - finalPriceCents
+        - platformFeeCents
+        - sellerPayoutCents
+        - status
+        - shipByAt
+        - createdAt
+      properties:
+        id:
+          type: integer
+        auctionId:
+          type: integer
+        auctionTitle:
+          type: string
+        auctionImageUrl:
+          type: string
+        buyerId:
+          type: integer
+        buyerUsername:
+          type: string
+        sellerId:
+          type: integer
+        sellerUsername:
+          type: string
+        finalPriceCents:
+          type: integer
+        platformFeeCents:
+          type: integer
+        sellerPayoutCents:
+          type: integer
+        status:
+          type: string
+          enum:
+            - escrow_held
+            - shipped
+            - completed_paid
+            - disputed
+            - refunded_buyer
+        carrier:
+          type: ["string", "null"]
+        trackingNumber:
+          type: ["string", "null"]
+        shippedAt:
+          type: ["string", "null"]
+          format: date-time
+        shipByAt:
+          type: string
+          format: date-time
+        autoReleaseAt:
+          type: ["string", "null"]
+          format: date-time
+        deliveredConfirmedAt:
+          type: ["string", "null"]
+          format: date-time
+        shippingAddress:
+          oneOf:
+            - $ref: "#/components/schemas/ShippingAddress"
+            - type: "null"
+        disputeReason:
+          type: ["string", "null"]
+        disputeDetails:
+          type: ["string", "null"]
+        disputeResolutionNotes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationItem:
+      type: object
+      required:
+        - id
+        - type
+        - title
+        - message
+        - emailDispatched
+        - isRead
+        - createdAt
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [outbid, ending_soon, won, sold, shipped, paid, dispute, system]
+        title:
+          type: string
+        message:
+          type: string
+        auctionId:
+          type: ["integer", "null"]
+        orderId:
+          type: ["integer", "null"]
+        emailDispatched:
+          type: boolean
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminOverview:
+      type: object
+      required:
+        - openDisputesCount
+        - openShillFlagsCount
+        - totalEscrowCents
+        - platformFeesCents
+        - totalUsersCount
+        - activeAuctionsCount
+        - lastReconciliationStatus
+        - lastReconciliationAt
+      properties:
+        openDisputesCount:
+          type: integer
+        openShillFlagsCount:
+          type: integer
+        totalEscrowCents:
+          type: integer
+        platformFeesCents:
+          type: integer
+        totalUsersCount:
+          type: integer
+        activeAuctionsCount:
+          type: integer
+        lastReconciliationStatus:
+          type: string
+        lastReconciliationAt:
+          type: string
+          format: date-time
+
+    ShillFlag:
+      type: object
+      required:
+        - id
+        - auctionId
+        - auctionTitle
+        - suspectUserId
+        - suspectUsername
+        - reason
+        - severity
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+        auctionId:
+          type: integer
+        auctionTitle:
+          type: string
+        suspectUserId:
+          type: integer
+        suspectUsername:
+          type: string
+        reason:
+          type: string
+        severity:
+          type: string
+          enum: [medium, high]
+        status:
+          type: string
+          enum: [open, dismissed, confirmed_suspended]
+        reviewNotes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ShillFlagReviewInput:
+      type: object
+      required: [status, notes]
+      properties:
+        status:
+          type: string
+          enum: [dismissed, confirmed_suspended]
+        notes:
+          type: string
+          minLength: 4
+
+    AdminAuditLog:
+      type: object
+      required:
+        - id
+        - adminUsername
+        - action
+        - targetType
+        - targetId
+        - details
+        - createdAt
+      properties:
+        id:
+          type: integer
+        adminUsername:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        details:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    SettlementSweepResult:
+      type: object
+      required: [settledAuctions, autoReleasedOrders, sweptAt]
+      properties:
+        settledAuctions:
+          type: integer
+        autoReleasedOrders:
+          type: integer
+        sweptAt:
+          type: string
+          format: date-time
