@@ -1,0 +1,13 @@
+{
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "breakpoints": true,
+      "idx": 0,
+      "tag": "0000_common_kabuki",
+      "version": "7",
+      "when": 1796654964380
+    }
+  ],
+  "version": "7"
+}

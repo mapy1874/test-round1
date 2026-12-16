@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "DealFlow"
+description = "A private team CRM for companies, contacts, and a drag-and-drop sales pipeline with secure workspace isolation."
+version = "1.0.0"
+id = "artifacts/dealflow"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18256
+
+[services.development]
+run = "pnpm --filter @workspace/dealflow run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/dealflow", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/dealflow/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18256"
+BASE_PATH = "/"

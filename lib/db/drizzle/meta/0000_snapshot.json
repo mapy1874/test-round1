@@ -1,0 +1,954 @@
+{
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "dialect": "postgresql",
+  "enums": {},
+  "id": "f915196c-e822-42a9-b277-dba9beace992",
+  "policies": {},
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "roles": {},
+  "schemas": {
+    "dealflow": "dealflow"
+  },
+  "sequences": {},
+  "tables": {
+    "dealflow.audit": {
+      "checkConstraints": {},
+      "columns": {
+        "action": {
+          "name": "action",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": "gen_random_uuid()",
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "audit_workspace_id_workspaces_id_fk": {
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "audit_workspace_id_workspaces_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "audit",
+          "tableTo": "workspaces"
+        }
+      },
+      "indexes": {},
+      "isRLSEnabled": true,
+      "name": "audit",
+      "policies": {
+        "audit_isolation": {
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "name": "audit_isolation",
+          "to": [
+            "public"
+          ],
+          "using": "\"dealflow\".\"audit\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"dealflow\".\"audit\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "schema": "dealflow",
+      "uniqueConstraints": {}
+    },
+    "dealflow.auth_tokens": {
+      "checkConstraints": {},
+      "columns": {
+        "expires_at": {
+          "name": "expires_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "hash": {
+          "name": "hash",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
+        },
+        "purpose": {
+          "name": "purpose",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "user_id": {
+          "name": "user_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "auth_tokens_user_id_users_id_fk": {
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "auth_tokens_user_id_users_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "auth_tokens",
+          "tableTo": "users"
+        }
+      },
+      "indexes": {},
+      "isRLSEnabled": false,
+      "name": "auth_tokens",
+      "policies": {},
+      "schema": "dealflow",
+      "uniqueConstraints": {}
+    },
+    "dealflow.invitations": {
+      "checkConstraints": {
+        "valid_invite_role": {
+          "name": "valid_invite_role",
+          "value": "\"dealflow\".\"invitations\".\"role\" in ('admin','member')"
+        },
+        "valid_invite_status": {
+          "name": "valid_invite_status",
+          "value": "\"dealflow\".\"invitations\".\"status\" in ('pending','used','revoked')"
+        }
+      },
+      "columns": {
+        "email": {
+          "name": "email",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": "gen_random_uuid()",
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "role": {
+          "name": "role",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "status": {
+          "default": "'pending'",
+          "name": "status",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "invitations_workspace_id_workspaces_id_fk": {
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "invitations_workspace_id_workspaces_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "invitations",
+          "tableTo": "workspaces"
+        }
+      },
+      "indexes": {},
+      "isRLSEnabled": true,
+      "name": "invitations",
+      "policies": {
+        "invite_isolation": {
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "name": "invite_isolation",
+          "to": [
+            "public"
+          ],
+          "using": "\"dealflow\".\"invitations\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid OR \"dealflow\".\"invitations\".\"token_hash\" = current_setting('app.invite_hash', true)",
+          "withCheck": "\"dealflow\".\"invitations\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "schema": "dealflow",
+      "uniqueConstraints": {
+        "invitations_token_hash_unique": {
+          "columns": [
+            "token_hash"
+          ],
+          "name": "invitations_token_hash_unique",
+          "nullsNotDistinct": false
+        }
+      }
+    },
+    "dealflow.members": {
+      "checkConstraints": {
+        "valid_member_role": {
+          "name": "valid_member_role",
+          "value": "\"dealflow\".\"members\".\"role\" in ('admin','member')"
+        }
+      },
+      "columns": {
+        "id": {
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "role": {
+          "name": "role",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "members_id_users_id_fk": {
+          "columnsFrom": [
+            "id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "members_id_users_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "members",
+          "tableTo": "users"
+        },
+        "members_workspace_id_workspaces_id_fk": {
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "members_workspace_id_workspaces_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "members",
+          "tableTo": "workspaces"
+        }
+      },
+      "indexes": {},
+      "isRLSEnabled": true,
+      "name": "members",
+      "policies": {
+        "member_isolation": {
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "name": "member_isolation",
+          "to": [
+            "public"
+          ],
+          "using": "\"dealflow\".\"members\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid OR \"dealflow\".\"members\".\"id\" = nullif(current_setting('app.user_id', true), '')::uuid",
+          "withCheck": "\"dealflow\".\"members\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "schema": "dealflow",
+      "uniqueConstraints": {
+        "member_workspace_identity": {
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "member_workspace_identity",
+          "nullsNotDistinct": false
+        }
+      }
+    },
+    "dealflow.rate_limits": {
+      "checkConstraints": {},
+      "columns": {
+        "count": {
+          "default": "'1'",
+          "name": "count",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "key": {
+          "name": "key",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {},
+      "indexes": {},
+      "isRLSEnabled": false,
+      "name": "rate_limits",
+      "policies": {},
+      "schema": "dealflow",
+      "uniqueConstraints": {}
+    },
+    "dealflow.records": {
+      "checkConstraints": {
+        "valid_deal_value": {
+          "name": "valid_deal_value",
+          "value": "\"dealflow\".\"records\".\"value\" >= 0 and \"dealflow\".\"records\".\"value\" < 1000000000000"
+        },
+        "valid_record_kind": {
+          "name": "valid_record_kind",
+          "value": "\"dealflow\".\"records\".\"kind\" in ('companies','contacts','deals')"
+        }
+      },
+      "columns": {
+        "closed_at": {
+          "name": "closed_at",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "company_id": {
+          "name": "company_id",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "uuid"
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "uuid"
+        },
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "email": {
+          "default": "''",
+          "name": "email",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "expected_close_date": {
+          "name": "expected_close_date",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "date"
+        },
+        "id": {
+          "default": "gen_random_uuid()",
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "industry": {
+          "default": "''",
+          "name": "industry",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "job_title": {
+          "default": "''",
+          "name": "job_title",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "kind": {
+          "name": "kind",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "name": {
+          "default": "''",
+          "name": "name",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "notes": {
+          "default": "''",
+          "name": "notes",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "uuid"
+        },
+        "phone": {
+          "default": "''",
+          "name": "phone",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "position": {
+          "default": 1024,
+          "name": "position",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "double precision"
+        },
+        "stage_id": {
+          "name": "stage_id",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "uuid"
+        },
+        "title": {
+          "default": "''",
+          "name": "title",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "updated_at": {
+          "default": "now()",
+          "name": "updated_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "value": {
+          "default": 0,
+          "name": "value",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "double precision"
+        },
+        "version": {
+          "default": 1,
+          "name": "version",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "integer"
+        },
+        "website": {
+          "default": "''",
+          "name": "website",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "record_company_tenant": {
+          "columnsFrom": [
+            "workspace_id",
+            "company_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "record_company_tenant",
+          "onDelete": "no action",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "records",
+          "tableTo": "records"
+        },
+        "record_contact_tenant": {
+          "columnsFrom": [
+            "workspace_id",
+            "contact_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "record_contact_tenant",
+          "onDelete": "no action",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "records",
+          "tableTo": "records"
+        },
+        "record_owner_tenant": {
+          "columnsFrom": [
+            "workspace_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "record_owner_tenant",
+          "onDelete": "no action",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "records",
+          "tableTo": "members"
+        },
+        "record_stage_tenant": {
+          "columnsFrom": [
+            "workspace_id",
+            "stage_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "record_stage_tenant",
+          "onDelete": "no action",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "records",
+          "tableTo": "stages"
+        },
+        "records_workspace_id_workspaces_id_fk": {
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "records_workspace_id_workspaces_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "records",
+          "tableTo": "workspaces"
+        }
+      },
+      "indexes": {
+        "records_stage_position": {
+          "columns": [
+            {
+              "asc": true,
+              "expression": "workspace_id",
+              "isExpression": false,
+              "nulls": "last"
+            },
+            {
+              "asc": true,
+              "expression": "stage_id",
+              "isExpression": false,
+              "nulls": "last"
+            },
+            {
+              "asc": true,
+              "expression": "position",
+              "isExpression": false,
+              "nulls": "last"
+            }
+          ],
+          "concurrently": false,
+          "isUnique": false,
+          "method": "btree",
+          "name": "records_stage_position",
+          "with": {}
+        },
+        "records_workspace_kind": {
+          "columns": [
+            {
+              "asc": true,
+              "expression": "workspace_id",
+              "isExpression": false,
+              "nulls": "last"
+            },
+            {
+              "asc": true,
+              "expression": "kind",
+              "isExpression": false,
+              "nulls": "last"
+            }
+          ],
+          "concurrently": false,
+          "isUnique": false,
+          "method": "btree",
+          "name": "records_workspace_kind",
+          "with": {}
+        }
+      },
+      "isRLSEnabled": true,
+      "name": "records",
+      "policies": {
+        "record_isolation": {
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "name": "record_isolation",
+          "to": [
+            "public"
+          ],
+          "using": "\"dealflow\".\"records\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"dealflow\".\"records\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "schema": "dealflow",
+      "uniqueConstraints": {
+        "record_workspace_identity": {
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "record_workspace_identity",
+          "nullsNotDistinct": false
+        }
+      }
+    },
+    "dealflow.sessions": {
+      "checkConstraints": {},
+      "columns": {
+        "csrf": {
+          "name": "csrf",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "hash": {
+          "name": "hash",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
+        },
+        "user_id": {
+          "name": "user_id",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "sessions_user_id_users_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "sessions",
+          "tableTo": "users"
+        }
+      },
+      "indexes": {
+        "session_user": {
+          "columns": [
+            {
+              "asc": true,
+              "expression": "user_id",
+              "isExpression": false,
+              "nulls": "last"
+            }
+          ],
+          "concurrently": false,
+          "isUnique": false,
+          "method": "btree",
+          "name": "session_user",
+          "with": {}
+        }
+      },
+      "isRLSEnabled": false,
+      "name": "sessions",
+      "policies": {},
+      "schema": "dealflow",
+      "uniqueConstraints": {}
+    },
+    "dealflow.stages": {
+      "checkConstraints": {
+        "valid_stage_type": {
+          "name": "valid_stage_type",
+          "value": "\"dealflow\".\"stages\".\"type\" in ('open','won','lost')"
+        }
+      },
+      "columns": {
+        "color": {
+          "name": "color",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "id": {
+          "default": "gen_random_uuid()",
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "name": {
+          "name": "name",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "position": {
+          "name": "position",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "integer"
+        },
+        "type": {
+          "default": "'open'",
+          "name": "type",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "uuid"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "stages_workspace_id_workspaces_id_fk": {
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "stages_workspace_id_workspaces_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "schemaTo": "dealflow",
+          "tableFrom": "stages",
+          "tableTo": "workspaces"
+        }
+      },
+      "indexes": {},
+      "isRLSEnabled": true,
+      "name": "stages",
+      "policies": {
+        "stage_isolation": {
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "name": "stage_isolation",
+          "to": [
+            "public"
+          ],
+          "using": "\"dealflow\".\"stages\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"dealflow\".\"stages\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "schema": "dealflow",
+      "uniqueConstraints": {
+        "stage_workspace_identity": {
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "name": "stage_workspace_identity",
+          "nullsNotDistinct": false
+        }
+      }
+    },
+    "dealflow.users": {
+      "checkConstraints": {},
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "demo": {
+          "default": false,
+          "name": "demo",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "boolean"
+        },
+        "email": {
+          "name": "email",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "id": {
+          "default": "gen_random_uuid()",
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "verified": {
+          "default": false,
+          "name": "verified",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "boolean"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {},
+      "indexes": {},
+      "isRLSEnabled": false,
+      "name": "users",
+      "policies": {},
+      "schema": "dealflow",
+      "uniqueConstraints": {
+        "users_email_unique": {
+          "columns": [
+            "email"
+          ],
+          "name": "users_email_unique",
+          "nullsNotDistinct": false
+        }
+      }
+    },
+    "dealflow.workspaces": {
+      "checkConstraints": {},
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "demo": {
+          "default": false,
+          "name": "demo",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "boolean"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "default": "gen_random_uuid()",
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "uuid"
+        },
+        "name": {
+          "name": "name",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {},
+      "indexes": {},
+      "isRLSEnabled": true,
+      "name": "workspaces",
+      "policies": {
+        "workspace_isolation": {
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "name": "workspace_isolation",
+          "to": [
+            "public"
+          ],
+          "using": "\"dealflow\".\"workspaces\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"dealflow\".\"workspaces\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "schema": "dealflow",
+      "uniqueConstraints": {}
+    }
+  },
+  "version": "7",
+  "views": {}
+}

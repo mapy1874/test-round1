@@ -1,0 +1,1 @@
+- [DealFlow product priorities](dealflow-product-priorities.md) — workspace isolation is the top priority; public-launch claims require operational verification.

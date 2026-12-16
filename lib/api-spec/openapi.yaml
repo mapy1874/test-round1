@@ -1,0 +1,501 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 1.0.0
+  description: DealFlow workspace-scoped API
+servers:
+  - url: /api
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthStatus' }
+  /auth/session:
+    get:
+      operationId: getSession
+      responses:
+        '200':
+          description: Current session or signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+  /auth/{action}:
+    post:
+      operationId: authAction
+      parameters:
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [signup, login, logout, verify, forgot, reset, demo, accept-invite, resend] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthInput' }
+      responses:
+        '200':
+          description: Auth result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /workspace:
+    post:
+      operationId: createWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkspaceInput' }
+      responses:
+        '200':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+    delete:
+      operationId: deleteWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmationInput' }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /account:
+    patch:
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthInput' }
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+    delete:
+      operationId: deleteAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmationInput' }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /dashboard:
+    get:
+      operationId: getDashboard
+      responses:
+        '200':
+          description: Workspace summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+  /records/{kind}:
+    parameters:
+      - { in: path, name: kind, required: true, schema: { type: string, enum: [companies, contacts, deals] } }
+    get:
+      operationId: listRecords
+      parameters:
+        - { in: query, name: search, schema: { type: string } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { in: query, name: companyId, schema: { type: string } }
+      responses:
+        '200':
+          description: Paginated records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+    post:
+      operationId: createRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordInput' }
+      responses:
+        '200':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmRecord' }
+  /records/{kind}/{id}:
+    parameters:
+      - { in: path, name: kind, required: true, schema: { type: string, enum: [companies, contacts, deals] } }
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      operationId: getRecord
+      responses:
+        '200':
+          description: Record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmRecord' }
+    patch:
+      operationId: updateRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordInput' }
+      responses:
+        '200':
+          description: Updated, 409 if version is stale
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmRecord' }
+    delete:
+      operationId: deleteRecord
+      parameters:
+        - { in: query, name: version, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /pipeline:
+    get:
+      operationId: getPipeline
+      responses:
+        '200':
+          description: Full pipeline ordered by stage and position
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pipeline' }
+  /deals/{id}/move:
+    post:
+      operationId: moveDeal
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoveInput' }
+      responses:
+        '200':
+          description: Moved, 409 on conflicting edit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmRecord' }
+  /stages:
+    put:
+      operationId: saveStages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StagesInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /team:
+    get:
+      operationId: getTeam
+      responses:
+        '200':
+          description: Members and invitations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+  /team/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: changeRole
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoleInput' }
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+    delete:
+      operationId: removeMember
+      responses:
+        '200':
+          description: Removed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /invitations:
+    post:
+      operationId: inviteMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteInput' }
+      responses:
+        '200':
+          description: Invited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /invitations/{id}:
+    delete:
+      operationId: revokeInvite
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /export:
+    get:
+      operationId: exportWorkspace
+      responses:
+        '200':
+          description: CSV export
+          content:
+            text/csv:
+              schema: { type: string }
+  /activity:
+    get:
+      operationId: getActivity
+      responses:
+        '200':
+          description: Recent safe audit activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Activity' }
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    AuthInput:
+      type: object
+      properties:
+        email: { type: string }
+        password: { type: string }
+        currentPassword: { type: string }
+        token: { type: string }
+        acceptedTerms: { type: boolean }
+    WorkspaceInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    ConfirmationInput:
+      type: object
+      required: [confirmation]
+      properties:
+        confirmation: { type: string }
+        password: { type: string }
+    Session:
+      type: object
+      required: [authenticated, csrfToken, emailAvailable, demoAvailable]
+      properties:
+        authenticated: { type: boolean }
+        csrfToken: { type: string }
+        emailAvailable: { type: boolean }
+        demoAvailable: { type: boolean }
+        user: { $ref: '#/components/schemas/Member' }
+        workspace: { $ref: '#/components/schemas/Workspace' }
+        verified: { type: boolean }
+        demo: { type: boolean }
+    Workspace:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    Member:
+      type: object
+      required: [id, email, name, role]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [admin, member] }
+    RecordInput:
+      type: object
+      properties:
+        name: { type: string }
+        website: { type: string }
+        industry: { type: string }
+        notes: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        jobTitle: { type: string }
+        companyId: { type: [string, 'null'] }
+        contactId: { type: [string, 'null'] }
+        title: { type: string }
+        value: { type: number }
+        stageId: { type: string }
+        ownerId: { type: [string, 'null'] }
+        expectedCloseDate: { type: [string, 'null'] }
+        version: { type: integer }
+    CrmRecord:
+      type: object
+      required: [id, kind, name, title, value, version, position, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        website: { type: string }
+        industry: { type: string }
+        notes: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        jobTitle: { type: string }
+        companyId: { type: [string, 'null'] }
+        companyName: { type: [string, 'null'] }
+        contactId: { type: [string, 'null'] }
+        contactName: { type: [string, 'null'] }
+        title: { type: string }
+        value: { type: number }
+        stageId: { type: [string, 'null'] }
+        ownerId: { type: [string, 'null'] }
+        ownerName: { type: [string, 'null'] }
+        expectedCloseDate: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'] }
+        position: { type: number }
+        version: { type: integer }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    RecordPage:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CrmRecord' }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+    Stage:
+      type: object
+      required: [id, name, color, position, type]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { type: string }
+        position: { type: integer }
+        type: { type: string, enum: [open, won, lost] }
+    Pipeline:
+      type: object
+      required: [stages, deals]
+      properties:
+        stages:
+          type: array
+          items: { $ref: '#/components/schemas/Stage' }
+        deals:
+          type: array
+          items: { $ref: '#/components/schemas/CrmRecord' }
+    MoveInput:
+      type: object
+      required: [stageId, position, version]
+      properties:
+        stageId: { type: string }
+        position: { type: number }
+        version: { type: integer }
+    StagesInput:
+      type: object
+      required: [stages]
+      properties:
+        stages:
+          type: array
+          items: { $ref: '#/components/schemas/Stage' }
+    StageMetric:
+      type: object
+      required: [id, name, color, type, count, value]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { type: string }
+        type: { type: string }
+        count: { type: integer }
+        value: { type: number }
+    Dashboard:
+      type: object
+      required: [openValue, openDeals, wonThisMonth, wonValueThisMonth, lostThisMonth, lostValueThisMonth, winRate, totalCompanies, totalContacts, stages, recentDeals]
+      properties:
+        openValue: { type: number }
+        openDeals: { type: integer }
+        wonThisMonth: { type: integer }
+        wonValueThisMonth: { type: number }
+        lostThisMonth: { type: integer }
+        lostValueThisMonth: { type: number }
+        winRate: { type: number }
+        totalCompanies: { type: integer }
+        totalContacts: { type: integer }
+        stages:
+          type: array
+          items: { $ref: '#/components/schemas/StageMetric' }
+        recentDeals:
+          type: array
+          items: { $ref: '#/components/schemas/CrmRecord' }
+    RoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [admin, member] }
+    InviteInput:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string }
+        role: { type: string, enum: [admin, member] }
+    Invitation:
+      type: object
+      required: [id, email, role, status, expiresAt]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { type: string }
+        status: { type: string }
+        expiresAt: { type: string }
+    Team:
+      type: object
+      required: [members, invitations]
+      properties:
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/Member' }
+        invitations:
+          type: array
+          items: { $ref: '#/components/schemas/Invitation' }
+    Activity:
+      type: object
+      required: [id, action, createdAt]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        createdAt: { type: string }
