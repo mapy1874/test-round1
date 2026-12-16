@@ -1,0 +1,1823 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: NordicGoods e-commerce API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: storefront
+    description: Public catalogue, categories, and shipping rates
+  - name: cart
+    description: Shopping cart and promo codes
+  - name: checkout
+    description: Hosted Stripe Checkout and order confirmation
+  - name: account
+    description: Authenticated customer profile, addresses, orders, and GDPR tools
+  - name: privacy
+    description: Cookie consent and compliance
+  - name: admin
+    description: 2FA-protected store administration
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /store/detect-region:
+    get:
+      operationId: detectRegion
+      tags: [storefront]
+      summary: Detect shopper country and default currency
+      responses:
+        "200":
+          description: Region info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionInfo"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [storefront]
+      summary: List product categories
+      responses:
+        "200":
+          description: Categories list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [storefront]
+      summary: List storefront products with variants
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: featured
+          in: query
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc]
+        - name: currency
+          in: query
+          schema:
+            $ref: "#/components/schemas/Currency"
+      responses:
+        "200":
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /products/{slug}:
+    get:
+      operationId: getProduct
+      tags: [storefront]
+      summary: Get single product by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shipping-rates:
+    get:
+      operationId: listShippingRates
+      tags: [storefront]
+      summary: List supported shipping countries and flat rates
+      responses:
+        "200":
+          description: Active shipping rates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShippingRate"
+
+  /cart:
+    get:
+      operationId: getCart
+      tags: [cart]
+      summary: Get current cart with stock flags and server-calculated totals
+      parameters:
+        - name: currency
+          in: query
+          schema:
+            $ref: "#/components/schemas/Currency"
+        - name: countryCode
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cart state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+
+  /cart/items:
+    post:
+      operationId: addCartItem
+      tags: [cart]
+      summary: Add item to cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartItemInput"
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+
+  /cart/items/{variantId}:
+    patch:
+      operationId: updateCartItem
+      tags: [cart]
+      summary: Update cart item quantity
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartItemUpdate"
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+    delete:
+      operationId: removeCartItem
+      tags: [cart]
+      summary: Remove item from cart
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+
+  /cart/merge:
+    post:
+      operationId: mergeGuestCart
+      tags: [cart]
+      summary: Merge guest cart into authenticated account cart
+      responses:
+        "200":
+          description: Merged cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+
+  /cart/promo:
+    post:
+      operationId: applyPromoCode
+      tags: [cart]
+      summary: Validate and apply a promo code to the cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromoApplyInput"
+      responses:
+        "200":
+          description: Updated cart with promo applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+        "400":
+          description: Invalid promo code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: removePromoCode
+      tags: [cart]
+      summary: Remove promo code from cart
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartSummary"
+
+  /checkout/session:
+    post:
+      operationId: createCheckoutSession
+      tags: [checkout]
+      summary: Atomically reserve stock and create hosted Stripe Checkout session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutSessionInput"
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSessionResult"
+        "400":
+          description: Validation or stock error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /checkout/test-complete:
+    post:
+      operationId: completeTestCheckout
+      tags: [checkout]
+      summary: Complete or cancel a test-mode checkout session when Stripe keys are not connected
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestCheckoutInput"
+      responses:
+        "200":
+          description: Order updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/by-session/{sessionId}:
+    get:
+      operationId: getOrderBySession
+      tags: [checkout]
+      summary: Fetch order confirmation by checkout session ID
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /account/me:
+    get:
+      operationId: getAccountProfile
+      tags: [account]
+      summary: Get authenticated customer profile and role/2FA status
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteAccount
+      tags: [account]
+      summary: Delete customer personal data (GDPR/FADP) while keeping anonymized tax order records
+      responses:
+        "200":
+          description: Account deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /account/export:
+    get:
+      operationId: exportAccountData
+      tags: [account]
+      summary: Export all personal data for the authenticated customer (GDPR/FADP)
+      responses:
+        "200":
+          description: Exported data payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountExport"
+
+  /account/orders:
+    get:
+      operationId: listAccountOrders
+      tags: [account]
+      summary: List authenticated customer's own orders
+      responses:
+        "200":
+          description: Customer orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /account/orders/{id}:
+    get:
+      operationId: getAccountOrder
+      tags: [account]
+      summary: Get single order owned by authenticated customer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /account/addresses:
+    get:
+      operationId: listAddresses
+      tags: [account]
+      summary: List customer's saved shipping addresses
+      responses:
+        "200":
+          description: Addresses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Address"
+    post:
+      operationId: createAddress
+      tags: [account]
+      summary: Save a new shipping address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressInput"
+      responses:
+        "201":
+          description: Created address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+
+  /account/addresses/{id}:
+    patch:
+      operationId: updateAddress
+      tags: [account]
+      summary: Update a saved address
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressInput"
+      responses:
+        "200":
+          description: Updated address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+    delete:
+      operationId: deleteAddress
+      tags: [account]
+      summary: Delete a saved address
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /privacy/consent:
+    get:
+      operationId: getCookieConsent
+      tags: [privacy]
+      summary: Get current cookie consent preferences
+      responses:
+        "200":
+          description: Consent state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CookieConsent"
+    post:
+      operationId: saveCookieConsent
+      tags: [privacy]
+      summary: Save cookie consent preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CookieConsentInput"
+      responses:
+        "200":
+          description: Saved consent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CookieConsent"
+
+  /admin/2fa/status:
+    get:
+      operationId: getAdmin2faStatus
+      tags: [admin]
+      summary: Check admin role and 2FA verification status
+      responses:
+        "200":
+          description: Admin 2FA status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admin2faStatus"
+
+  /admin/2fa/setup:
+    post:
+      operationId: setupAdmin2fa
+      tags: [admin]
+      summary: Generate TOTP secret for mandatory admin 2FA
+      responses:
+        "200":
+          description: TOTP setup details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admin2faSetupResult"
+
+  /admin/2fa/verify:
+    post:
+      operationId: verifyAdmin2fa
+      tags: [admin]
+      summary: Verify 6-digit TOTP code for admin session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Admin2faVerifyInput"
+      responses:
+        "200":
+          description: Verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admin2faStatus"
+
+  /admin/dashboard:
+    get:
+      operationId: getAdminDashboard
+      tags: [admin]
+      summary: Admin store summary metrics, low stock alerts, and recent activity
+      responses:
+        "200":
+          description: Admin dashboard metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDashboardSummary"
+
+  /admin/products:
+    get:
+      operationId: adminListProducts
+      tags: [admin]
+      summary: List all products including inactive
+      responses:
+        "200":
+          description: All products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: adminCreateProduct
+      tags: [admin]
+      summary: Create a new product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /admin/products/{id}:
+    patch:
+      operationId: adminUpdateProduct
+      tags: [admin]
+      summary: Update a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: adminDeleteProduct
+      tags: [admin]
+      summary: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/products/{productId}/variants:
+    post:
+      operationId: adminCreateVariant
+      tags: [admin]
+      summary: Add a variant with SKU, stock, and EUR/CHF minor unit prices
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminVariantInput"
+      responses:
+        "201":
+          description: Created variant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductVariant"
+
+  /admin/variants/{id}:
+    patch:
+      operationId: adminUpdateVariant
+      tags: [admin]
+      summary: Update variant SKU, stock, or EUR/CHF prices
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminVariantUpdate"
+      responses:
+        "200":
+          description: Updated variant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductVariant"
+    delete:
+      operationId: adminDeleteVariant
+      tags: [admin]
+      summary: Delete a variant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/promos:
+    get:
+      operationId: adminListPromos
+      tags: [admin]
+      summary: List all promo codes
+      responses:
+        "200":
+          description: Promo codes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PromoCode"
+    post:
+      operationId: adminCreatePromo
+      tags: [admin]
+      summary: Create a promo code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPromoInput"
+      responses:
+        "201":
+          description: Created promo code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromoCode"
+
+  /admin/promos/{id}:
+    patch:
+      operationId: adminUpdatePromo
+      tags: [admin]
+      summary: Update a promo code
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPromoUpdate"
+      responses:
+        "200":
+          description: Updated promo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromoCode"
+    delete:
+      operationId: adminDeletePromo
+      tags: [admin]
+      summary: Delete a promo code
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/shipping-rates:
+    get:
+      operationId: adminListShippingRates
+      tags: [admin]
+      summary: List all shipping rates
+      responses:
+        "200":
+          description: Shipping rates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShippingRate"
+    post:
+      operationId: adminCreateShippingRate
+      tags: [admin]
+      summary: Create a country shipping rate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminShippingRateInput"
+      responses:
+        "201":
+          description: Created shipping rate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShippingRate"
+
+  /admin/shipping-rates/{id}:
+    patch:
+      operationId: adminUpdateShippingRate
+      tags: [admin]
+      summary: Update a shipping rate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminShippingRateUpdate"
+      responses:
+        "200":
+          description: Updated shipping rate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShippingRate"
+    delete:
+      operationId: adminDeleteShippingRate
+      tags: [admin]
+      summary: Delete a shipping rate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/orders:
+    get:
+      operationId: adminListOrders
+      tags: [admin]
+      summary: Search and filter all store orders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: currency
+          in: query
+          schema:
+            $ref: "#/components/schemas/Currency"
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /admin/orders/{id}:
+    patch:
+      operationId: adminUpdateOrder
+      tags: [admin]
+      summary: Update order status and tracking info
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminOrderUpdate"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /admin/orders/{id}/refund:
+    post:
+      operationId: adminRefundOrder
+      tags: [admin]
+      summary: Issue a full or partial Stripe refund
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRefundInput"
+      responses:
+        "200":
+          description: Refunded order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /admin/audit-logs:
+    get:
+      operationId: adminListAuditLogs
+      tags: [admin]
+      summary: List audit log of all admin actions
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLogEntry"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: ["string", "null"]
+
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    Currency:
+      type: string
+      enum: [EUR, CHF]
+
+    OrderStatus:
+      type: string
+      enum: [pending, paid, shipped, delivered, cancelled, refunded]
+
+    RegionInfo:
+      type: object
+      required: [countryCode, currency, stripeConfigured]
+      properties:
+        countryCode:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        stripeConfigured:
+          type: boolean
+
+    Category:
+      type: object
+      required: [id, slug, name, productCount]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        productCount:
+          type: integer
+
+    ProductVariant:
+      type: object
+      required: [id, productId, sku, name, priceEurCents, priceChfCents, stockCount, reservedCount, availableStock]
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        sku:
+          type: string
+        name:
+          type: string
+        size:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        colorHex:
+          type: ["string", "null"]
+        priceEurCents:
+          type: integer
+        priceChfCents:
+          type: integer
+        stockCount:
+          type: integer
+        reservedCount:
+          type: integer
+        availableStock:
+          type: integer
+
+    Product:
+      type: object
+      required: [id, slug, name, description, categoryId, categoryName, categorySlug, images, active, featured, variants]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        materials:
+          type: ["string", "null"]
+        dimensions:
+          type: ["string", "null"]
+        careInstructions:
+          type: ["string", "null"]
+        categoryId:
+          type: integer
+        categoryName:
+          type: string
+        categorySlug:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        featured:
+          type: boolean
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+
+    ShippingRate:
+      type: object
+      required: [id, countryCode, countryName, currencyDefault, flatRateEurCents, flatRateChfCents, vatRatePercent, estimatedDays, active]
+      properties:
+        id:
+          type: integer
+        countryCode:
+          type: string
+        countryName:
+          type: string
+        currencyDefault:
+          $ref: "#/components/schemas/Currency"
+        flatRateEurCents:
+          type: integer
+        flatRateChfCents:
+          type: integer
+        freeShippingThresholdEurCents:
+          type: ["integer", "null"]
+        freeShippingThresholdChfCents:
+          type: ["integer", "null"]
+        vatRatePercent:
+          type: number
+        estimatedDays:
+          type: string
+        active:
+          type: boolean
+
+    CartItemDetail:
+      type: object
+      required: [variantId, productId, productSlug, productName, variantName, sku, quantity, unitPriceCents, lineTotalCents, availableStock, outOfStock, insufficientStock]
+      properties:
+        variantId:
+          type: integer
+        productId:
+          type: integer
+        productSlug:
+          type: string
+        productName:
+          type: string
+        variantName:
+          type: string
+        size:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        sku:
+          type: string
+        image:
+          type: ["string", "null"]
+        quantity:
+          type: integer
+        unitPriceCents:
+          type: integer
+        lineTotalCents:
+          type: integer
+        availableStock:
+          type: integer
+        outOfStock:
+          type: boolean
+        insufficientStock:
+          type: boolean
+
+    CartSummary:
+      type: object
+      required: [currency, items, itemCount, subtotalCents, discountCents, shippingCents, includedVatCents, totalCents, hasStockIssues]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        countryCode:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItemDetail"
+        itemCount:
+          type: integer
+        subtotalCents:
+          type: integer
+        promoCode:
+          type: ["string", "null"]
+        discountCents:
+          type: integer
+        shippingCents:
+          type: integer
+        includedVatCents:
+          type: integer
+        totalCents:
+          type: integer
+        hasStockIssues:
+          type: boolean
+
+    CartItemInput:
+      type: object
+      required: [variantId, quantity]
+      properties:
+        variantId:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 50
+
+    CartItemUpdate:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 0
+          maximum: 50
+
+    PromoApplyInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        currency:
+          $ref: "#/components/schemas/Currency"
+        email:
+          type: ["string", "null"]
+
+    ShippingAddressPayload:
+      type: object
+      required: [fullName, line1, postalCode, city, countryCode]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+        line1:
+          type: string
+          minLength: 2
+        line2:
+          type: ["string", "null"]
+        postalCode:
+          type: string
+          minLength: 2
+        city:
+          type: string
+          minLength: 2
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+
+    CheckoutSessionInput:
+      type: object
+      required: [currency, email, shippingAddress, termsAccepted]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        email:
+          type: string
+        shippingAddress:
+          $ref: "#/components/schemas/ShippingAddressPayload"
+        promoCode:
+          type: ["string", "null"]
+        termsAccepted:
+          type: boolean
+
+    CheckoutSessionResult:
+      type: object
+      required: [orderId, orderNumber, checkoutUrl, sessionId, mode, totalCents, currency]
+      properties:
+        orderId:
+          type: integer
+        orderNumber:
+          type: string
+        checkoutUrl:
+          type: string
+        sessionId:
+          type: string
+        mode:
+          type: string
+          enum: [stripe, test_hosted]
+        totalCents:
+          type: integer
+        currency:
+          $ref: "#/components/schemas/Currency"
+
+    TestCheckoutInput:
+      type: object
+      required: [orderId, sessionId, action]
+      properties:
+        orderId:
+          type: integer
+        sessionId:
+          type: string
+        action:
+          type: string
+          enum: [pay, fail, cancel]
+
+    OrderItem:
+      type: object
+      required: [id, variantId, sku, productName, variantName, quantity, unitPriceCents, lineTotalCents]
+      properties:
+        id:
+          type: integer
+        variantId:
+          type: ["integer", "null"]
+        sku:
+          type: string
+        productName:
+          type: string
+        variantName:
+          type: string
+        quantity:
+          type: integer
+        unitPriceCents:
+          type: integer
+        lineTotalCents:
+          type: integer
+
+    Order:
+      type: object
+      required: [id, orderNumber, status, currency, subtotalCents, discountCents, shippingCents, taxCents, totalCents, refundedCents, shippingCountryCode, shippingCity, items, createdAt]
+      properties:
+        id:
+          type: integer
+        orderNumber:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        email:
+          type: ["string", "null"]
+        subtotalCents:
+          type: integer
+        discountCents:
+          type: integer
+        shippingCents:
+          type: integer
+        taxCents:
+          type: integer
+        totalCents:
+          type: integer
+        refundedCents:
+          type: integer
+        promoCode:
+          type: ["string", "null"]
+        shippingFullName:
+          type: ["string", "null"]
+        shippingLine1:
+          type: ["string", "null"]
+        shippingLine2:
+          type: ["string", "null"]
+        shippingPostalCode:
+          type: ["string", "null"]
+        shippingCity:
+          type: string
+        shippingCountryCode:
+          type: string
+        trackingNumber:
+          type: ["string", "null"]
+        trackingCarrier:
+          type: ["string", "null"]
+        stripeSessionId:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        createdAt:
+          type: string
+        paidAt:
+          type: ["string", "null"]
+        shippedAt:
+          type: ["string", "null"]
+
+    UserProfile:
+      type: object
+      required: [id, email, role, twoFactorEnabled, twoFactorVerified, preferredCurrency, createdAt]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        fullName:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [customer, admin]
+        twoFactorEnabled:
+          type: boolean
+        twoFactorVerified:
+          type: boolean
+        preferredCurrency:
+          $ref: "#/components/schemas/Currency"
+        createdAt:
+          type: string
+
+    Address:
+      type: object
+      required: [id, label, fullName, line1, postalCode, city, countryCode, isDefault]
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        fullName:
+          type: string
+        line1:
+          type: string
+        line2:
+          type: ["string", "null"]
+        postalCode:
+          type: string
+        city:
+          type: string
+        countryCode:
+          type: string
+        isDefault:
+          type: boolean
+
+    AddressInput:
+      type: object
+      required: [label, fullName, line1, postalCode, city, countryCode]
+      properties:
+        label:
+          type: string
+          minLength: 1
+        fullName:
+          type: string
+          minLength: 2
+        line1:
+          type: string
+          minLength: 2
+        line2:
+          type: ["string", "null"]
+        postalCode:
+          type: string
+          minLength: 2
+        city:
+          type: string
+          minLength: 2
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        isDefault:
+          type: boolean
+
+    AccountExport:
+      type: object
+      required: [exportedAt, profile, addresses, orders]
+      properties:
+        exportedAt:
+          type: string
+        profile:
+          $ref: "#/components/schemas/UserProfile"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Address"
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+
+    CookieConsent:
+      type: object
+      required: [decided, essential, analytics, marketing]
+      properties:
+        decided:
+          type: boolean
+        essential:
+          type: boolean
+        analytics:
+          type: boolean
+        marketing:
+          type: boolean
+        updatedAt:
+          type: ["string", "null"]
+
+    CookieConsentInput:
+      type: object
+      required: [analytics, marketing]
+      properties:
+        analytics:
+          type: boolean
+        marketing:
+          type: boolean
+
+    Admin2faStatus:
+      type: object
+      required: [isAdmin, twoFactorConfigured, twoFactorVerified]
+      properties:
+        isAdmin:
+          type: boolean
+        twoFactorConfigured:
+          type: boolean
+        twoFactorVerified:
+          type: boolean
+
+    Admin2faSetupResult:
+      type: object
+      required: [secret, otpauthUri]
+      properties:
+        secret:
+          type: string
+        otpauthUri:
+          type: string
+
+    Admin2faVerifyInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+
+    AdminDashboardSummary:
+      type: object
+      required: [revenueEurCents, revenueChfCents, totalOrders, pendingOrders, paidOrders, shippedOrders, lowStockVariants, recentOrders, recentAuditLogs]
+      properties:
+        revenueEurCents:
+          type: integer
+        revenueChfCents:
+          type: integer
+        totalOrders:
+          type: integer
+        pendingOrders:
+          type: integer
+        paidOrders:
+          type: integer
+        shippedOrders:
+          type: integer
+        lowStockVariants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+        recentOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        recentAuditLogs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+
+    AdminProductInput:
+      type: object
+      required: [name, slug, description, categoryId]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        materials:
+          type: ["string", "null"]
+        dimensions:
+          type: ["string", "null"]
+        careInstructions:
+          type: ["string", "null"]
+        categoryId:
+          type: integer
+        images:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        featured:
+          type: boolean
+
+    AdminProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        materials:
+          type: ["string", "null"]
+        dimensions:
+          type: ["string", "null"]
+        careInstructions:
+          type: ["string", "null"]
+        categoryId:
+          type: integer
+        images:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+        featured:
+          type: boolean
+
+    AdminVariantInput:
+      type: object
+      required: [sku, name, priceEurCents, priceChfCents, stockCount]
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        size:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        colorHex:
+          type: ["string", "null"]
+        priceEurCents:
+          type: integer
+          minimum: 1
+        priceChfCents:
+          type: integer
+          minimum: 1
+        stockCount:
+          type: integer
+          minimum: 0
+
+    AdminVariantUpdate:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        size:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        colorHex:
+          type: ["string", "null"]
+        priceEurCents:
+          type: integer
+          minimum: 1
+        priceChfCents:
+          type: integer
+          minimum: 1
+        stockCount:
+          type: integer
+          minimum: 0
+
+    PromoCode:
+      type: object
+      required: [id, code, discountType, value, minSpendEurCents, minSpendChfCents, usedCount, active]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [percentage, fixed_eur_chf]
+        value:
+          type: integer
+        valueChf:
+          type: ["integer", "null"]
+        minSpendEurCents:
+          type: integer
+        minSpendChfCents:
+          type: integer
+        maxUsesTotal:
+          type: ["integer", "null"]
+        maxUsesPerCustomer:
+          type: ["integer", "null"]
+        usedCount:
+          type: integer
+        startsAt:
+          type: ["string", "null"]
+        endsAt:
+          type: ["string", "null"]
+        active:
+          type: boolean
+
+    AdminPromoInput:
+      type: object
+      required: [code, discountType, value]
+      properties:
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [percentage, fixed_eur_chf]
+        value:
+          type: integer
+          minimum: 1
+        valueChf:
+          type: ["integer", "null"]
+        minSpendEurCents:
+          type: integer
+          minimum: 0
+        minSpendChfCents:
+          type: integer
+          minimum: 0
+        maxUsesTotal:
+          type: ["integer", "null"]
+        maxUsesPerCustomer:
+          type: ["integer", "null"]
+        startsAt:
+          type: ["string", "null"]
+        endsAt:
+          type: ["string", "null"]
+        active:
+          type: boolean
+
+    AdminPromoUpdate:
+      type: object
+      properties:
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [percentage, fixed_eur_chf]
+        value:
+          type: integer
+          minimum: 1
+        valueChf:
+          type: ["integer", "null"]
+        minSpendEurCents:
+          type: integer
+          minimum: 0
+        minSpendChfCents:
+          type: integer
+          minimum: 0
+        maxUsesTotal:
+          type: ["integer", "null"]
+        maxUsesPerCustomer:
+          type: ["integer", "null"]
+        startsAt:
+          type: ["string", "null"]
+        endsAt:
+          type: ["string", "null"]
+        active:
+          type: boolean
+
+    AdminShippingRateInput:
+      type: object
+      required: [countryCode, countryName, currencyDefault, flatRateEurCents, flatRateChfCents, vatRatePercent, estimatedDays]
+      properties:
+        countryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        countryName:
+          type: string
+        currencyDefault:
+          $ref: "#/components/schemas/Currency"
+        flatRateEurCents:
+          type: integer
+          minimum: 0
+        flatRateChfCents:
+          type: integer
+          minimum: 0
+        freeShippingThresholdEurCents:
+          type: ["integer", "null"]
+        freeShippingThresholdChfCents:
+          type: ["integer", "null"]
+        vatRatePercent:
+          type: number
+        estimatedDays:
+          type: string
+        active:
+          type: boolean
+
+    AdminShippingRateUpdate:
+      type: object
+      properties:
+        countryName:
+          type: string
+        currencyDefault:
+          $ref: "#/components/schemas/Currency"
+        flatRateEurCents:
+          type: integer
+          minimum: 0
+        flatRateChfCents:
+          type: integer
+          minimum: 0
+        freeShippingThresholdEurCents:
+          type: ["integer", "null"]
+        freeShippingThresholdChfCents:
+          type: ["integer", "null"]
+        vatRatePercent:
+          type: number
+        estimatedDays:
+          type: string
+        active:
+          type: boolean
+
+    AdminOrderUpdate:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        trackingNumber:
+          type: ["string", "null"]
+        trackingCarrier:
+          type: ["string", "null"]
+
+    AdminRefundInput:
+      type: object
+      required: [reason]
+      properties:
+        amountCents:
+          type: ["integer", "null"]
+        reason:
+          type: string
+
+    AuditLogEntry:
+      type: object
+      required: [id, adminUserId, action, entityType, createdAt]
+      properties:
+        id:
+          type: integer
+        adminUserId:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: ["string", "null"]
+        summary:
+          type: ["string", "null"]
+        createdAt:
+          type: string

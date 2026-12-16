@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "NordicGoods"
+description = "Minimalist Scandinavian homeware online store for the EU and Switzerland with EUR/CHF pricing, Stripe Checkout, managed customer accounts, GDPR/FADP privacy controls, and a 2FA-protected admin portal."
+version = "1.0.0"
+id = "artifacts/nordic-goods"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25521
+
+[services.development]
+run = "pnpm --filter @workspace/nordic-goods run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/nordic-goods", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/nordic-goods/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25521"
+BASE_PATH = "/"
